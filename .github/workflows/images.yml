@@ -1,0 +1,81 @@
+name: Images
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '37 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: images-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [runtime, wine, proton, installer, steamcmd]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate scripts
+        run: |
+          for script in scripts/*.sh tests/*.sh; do bash -n "$script"; done
+          shellcheck scripts/*.sh tests/*.sh
+          python3 -m unittest discover -s tests
+      - uses: docker/setup-buildx-action@v4
+      - name: Build fresh image for tests
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          platforms: linux/amd64
+          pull: true
+          no-cache: true
+          load: true
+          tags: campfire-test:${{ matrix.target }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=Campfire ${{ matrix.target }}
+      - name: Smoke test runtime contract
+        run: bash scripts/smoke-test.sh '${{ matrix.target }}' 'campfire-test:${{ matrix.target }}'
+      - name: Scan OS and bundled dependencies
+        uses: anchore/scan-action@v7
+        with:
+          image: campfire-test:${{ matrix.target }}
+          fail-build: false
+          output-format: table
+      - name: Set image tags
+        id: tags
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/$TARGET"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "revision=$GITHUB_SHA-$(date -u +%Y%m%d%H%M%S)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish tested image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          TARGET: ${{ matrix.target }}
+          IMAGE: ${{ steps.tags.outputs.image }}
+          REVISION: ${{ steps.tags.outputs.revision }}
+        run: |
+          docker tag "campfire-test:$TARGET" "$IMAGE:$REVISION"
+          docker tag "campfire-test:$TARGET" "$IMAGE:latest"
+          docker push "$IMAGE:$REVISION"
+          docker push "$IMAGE:latest"
+          echo "### Published $IMAGE:$REVISION" >> "$GITHUB_STEP_SUMMARY"
+          docker inspect --format '{{json .RepoDigests}}' "$IMAGE:latest" >> "$GITHUB_STEP_SUMMARY"

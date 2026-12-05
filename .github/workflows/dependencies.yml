@@ -1,0 +1,42 @@
+name: Check downloaded dependencies
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  updates:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.DEPENDENCY_UPDATE_TOKEN || github.token }}
+      - name: Check Proton and SteamCMD pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/update-dependencies.py
+      - name: Open or refresh dependency PR
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDENCY_UPDATE_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          if git diff --quiet; then exit 0; fi
+          branch=automation/downloaded-dependencies
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch origin "$branch:refs/remotes/origin/$branch"
+          fi
+          git checkout -B "$branch"
+          git add Dockerfile
+          git commit -m 'Update Proton and SteamCMD dependency pins'
+          git push --force-with-lease origin "$branch"
+          if [[ $(gh pr list --head "$branch" --state open --json number --jq 'length') == 0 ]]; then
+            gh pr create --head "$branch" --title 'Update Proton and SteamCMD dependency pins' \
+              --body 'Automated upstream release/checksum update. Review upstream release notes and asset integrity before merging. Run the Images workflow on this branch for validation if PR checks were not triggered by the bot token.'
+          fi
