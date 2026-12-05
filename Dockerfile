@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS runtime
+FROM ubuntu:24.10@sha256:cdf755952ed117f6126ff4e65810bf93767d4c38f5c7185b50ec1f1078b464cc AS runtime
 LABEL org.opencontainers.image.source="https://github.com/dougmaitelli/campfire-images" \
       org.opencontainers.image.description="Campfire native Linux game runtime"
 ENV DEBIAN_FRONTEND=noninteractive HOME=/home/container USER=container LANG=C.UTF-8
