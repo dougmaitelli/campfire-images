@@ -4,10 +4,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Ubuntu uses an LTS codename tag so only its digest changes automatically.
+    # Track ubuntu:latest by digest across LTS releases, separately from Debian.
     groups:
       base-images:
         patterns: ["*"]
+        exclude-patterns: ["ubuntu"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

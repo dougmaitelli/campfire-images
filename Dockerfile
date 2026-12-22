@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
-FROM ubuntu:resolute@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS runtime
+# Ubuntu's latest tag follows LTS releases; rolling includes interim releases.
+FROM ubuntu:latest@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS runtime
+RUN grep -Eq '^PRETTY_NAME="Ubuntu [0-9.]+ LTS"$' /etc/os-release || { echo 'Expected Ubuntu LTS' >&2; exit 1; }
 LABEL org.opencontainers.image.source="https://github.com/dougmaitelli/campfire-images" \
       org.opencontainers.image.description="Campfire native Linux game runtime"
 ENV DEBIAN_FRONTEND=noninteractive HOME=/home/container USER=container LANG=C.UTF-8
