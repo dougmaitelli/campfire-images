@@ -10,7 +10,7 @@ Images are published under `ghcr.io/dougmaitelli/campfire-images/`:
 
 | Image | Base | Purpose |
 | --- | --- | --- |
-| `runtime:latest` | Ubuntu 24.04 LTS | Native Linux games, common runtime libraries, UID/GID 1000 |
+| `runtime:latest` | Ubuntu 26.04 LTS | Native Linux games, common runtime libraries, UID/GID 1000 |
 | `wine:latest` | Same Ubuntu foundation | WineHQ **stable**, 32/64-bit libraries and a virtual X display |
 | `proton:latest` | Same Ubuntu foundation | Checksum-pinned GE-Proton and a virtual X display |
 | `installer:latest` | Debian Bookworm slim | Root-run custom scripts with curl, jq, unzip and xz |
@@ -85,8 +85,8 @@ docker volume rm campfire-steam-test
 
 - **Dependabot** checks Docker base tags/digests and GitHub Actions weekly. Base digests
   are pinned so changes are reviewed; merging updates does not happen automatically.
-  Ubuntu major-version changes are excluded: review the OS version and WineHQ apt suite
-  together when deliberately moving to a newer LTS.
+  Ubuntu uses the `resolute` codename so Dependabot refreshes only the 26.04 LTS digest.
+  Check WineHQ stable availability and 32-bit libraries before changing LTS releases.
 - **Weekly clean rebuilds**, main pushes and manual runs refresh signed apt packages.
   WineHQ stable follows its signed apt repository. A checksum-pinned signing key
   prevents silently trusting a rotated key; review and update it manually on rotation.
