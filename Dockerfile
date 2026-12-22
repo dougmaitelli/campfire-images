@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS runtime
+FROM ubuntu:resolute@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS runtime
 LABEL org.opencontainers.image.source="https://github.com/dougmaitelli/campfire-images" \
       org.opencontainers.image.description="Campfire native Linux game runtime"
 ENV DEBIAN_FRONTEND=noninteractive HOME=/home/container USER=container LANG=C.UTF-8
@@ -16,9 +16,17 @@ USER 1000:1000
 ENTRYPOINT ["/usr/local/bin/runtime-entrypoint"]
 CMD ["bash"]
 
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS installer
+LABEL org.opencontainers.image.source="https://github.com/dougmaitelli/campfire-images"
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get upgrade -y \
+ && apt-get install -y --no-install-recommends bash ca-certificates curl tar unzip xz-utils jq \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /mnt/server
+CMD ["bash"]
+
 # Keep the large verified download independent of Wine/display package changes.
-FROM runtime AS proton-download
-USER root
+FROM installer AS proton-download
 ARG PROTON_VERSION=GE-Proton11-19
 ARG PROTON_SHA256=84f8a906b3bf0597489050ddc709f205ba13668debeb412e26c921675b877f9f
 RUN curl --fail --location --retry 3 "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/${PROTON_VERSION}/${PROTON_VERSION}-x86_64.tar.gz" -o /tmp/proton.tar.gz \
@@ -49,7 +57,8 @@ ARG WINEHQ_SIGNING_SHA256=d965d646defe94b3dfba6d5b4406900ac6c81065428bf9d9303ad7
 RUN mkdir -p /etc/apt/keyrings \
  && curl --fail --location --retry 3 https://dl.winehq.org/wine-builds/winehq.key -o /etc/apt/keyrings/winehq.asc \
  && echo "${WINEHQ_SIGNING_SHA256}  /etc/apt/keyrings/winehq.asc" | sha256sum -c - \
- && echo 'deb [signed-by=/etc/apt/keyrings/winehq.asc] https://dl.winehq.org/wine-builds/ubuntu/ noble main' > /etc/apt/sources.list.d/winehq.list \
+ && . /etc/os-release \
+ && echo "deb [signed-by=/etc/apt/keyrings/winehq.asc] https://dl.winehq.org/wine-builds/ubuntu/ ${VERSION_CODENAME} main" > /etc/apt/sources.list.d/winehq.list \
  && apt-get update && apt-get install -y --install-recommends winehq-stable \
  && rm -rf /var/lib/apt/lists/*
 USER 1000:1000
@@ -72,15 +81,6 @@ COPY --chmod=755 scripts/proton.sh /usr/local/bin/proton
 ENV CAMPFIRE_PROTON=1 STEAM_COMPAT_CLIENT_INSTALL_PATH=/opt/campfire-steam \
     STEAM_COMPAT_DATA_PATH=/home/container/.proton
 USER 1000:1000
-
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS installer
-LABEL org.opencontainers.image.source="https://github.com/dougmaitelli/campfire-images"
-ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get upgrade -y \
- && apt-get install -y --no-install-recommends bash ca-certificates curl tar unzip xz-utils jq \
- && rm -rf /var/lib/apt/lists/*
-WORKDIR /mnt/server
-CMD ["bash"]
 
 FROM installer AS steamcmd
 RUN dpkg --add-architecture i386 && apt-get update \
