@@ -29,8 +29,8 @@ CMD ["bash"]
 
 # Keep the large verified download independent of Wine/display package changes.
 FROM installer AS proton-download
-ARG PROTON_VERSION=GE-Proton11-19
-ARG PROTON_SHA256=84f8a906b3bf0597489050ddc709f205ba13668debeb412e26c921675b877f9f
+ARG PROTON_VERSION=GE-Proton11-20
+ARG PROTON_SHA256=7a5212a5ef8329daebd726afa45db6281f8e9d7d7b1f9da17db3020f8c22bff1
 RUN curl --fail --location --retry 3 "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/${PROTON_VERSION}/${PROTON_VERSION}-x86_64.tar.gz" -o /tmp/proton.tar.gz \
  && echo "${PROTON_SHA256}  /tmp/proton.tar.gz" | sha256sum -c - \
  && mkdir -p /opt/proton && tar --no-same-owner -xzf /tmp/proton.tar.gz -C /opt/proton --strip-components=1 \
